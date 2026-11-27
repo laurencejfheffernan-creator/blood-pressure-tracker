@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102a43">
+<title>Blood Pressure & Pulse Tracker</title>
+<style>
+:root{--ink:#172b4d;--muted:#62748a;--bg:#f3f6fa;--card:#fff;--line:#dce4ee;--blue:#1769aa;--teal:#087f8c;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:linear-gradient(135deg,#102a43,#1769aa);color:#fff;padding:26px 18px 30px}
+.wrap{max-width:920px;margin:auto;padding:0 16px}h1{font-size:clamp(25px,5vw,34px);margin:0 0 6px}header p{margin:0;color:#dceaf7}
+main{padding:20px 0 40px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px;box-shadow:0 3px 12px #102a4309}
+.metric-label{color:var(--muted);font-size:13px;font-weight:650;text-transform:uppercase;letter-spacing:.04em}.metric{font-size:30px;font-weight:750;margin-top:4px}.unit{font-size:13px;color:var(--muted);font-weight:500}
+h2{font-size:19px;margin:0 0 14px}.formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+label{display:block;font-size:13px;font-weight:650;color:var(--muted);margin-bottom:5px}input,textarea{width:100%;padding:12px;border:1px solid #cbd6e2;border-radius:10px;font:inherit;color:var(--ink);background:#fff}
+input:focus,textarea:focus{outline:2px solid #8cc5ef;border-color:var(--blue)}textarea{resize:vertical;min-height:72px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}button{border:0;border-radius:10px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer}
+.primary{background:var(--blue);color:white}.secondary{background:#e8eef5;color:var(--ink)}.danger{background:#fff0ef;color:var(--red)}
+.message{font-size:13px;color:var(--muted);margin:10px 0 0}.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:570px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+.empty{text-align:center;color:var(--muted);padding:24px 8px}.entry-actions button{padding:6px 9px;font-size:12px}
+canvas{width:100%;height:220px;display:block}.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.notice{font-size:13px;color:var(--muted);background:#eef4fa;border-radius:12px;padding:12px 14px;margin-top:16px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:0 16px 24px}
+@media(max-width:620px){.grid{grid-template-columns:1fr 1fr}.grid .card:last-child{grid-column:1/-1}.formgrid{grid-template-columns:1fr 1fr}.metric{font-size:25px}}
+@media(max-width:390px){.formgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Blood Pressure & Pulse</h1><p>Your simple daily health log</p></div></header>
+<main class="wrap">
+  <section class="grid" aria-label="Latest readings">
+    <div class="card"><div class="metric-label">Latest blood pressure</div><div class="metric" id="latestBP">—</div><div class="unit">mmHg · systolic / diastolic</div></div>
+    <div class="card"><div class="metric-label">Latest pulse</div><div class="metric" id="latestPulse">—</div><div class="unit">beats per minute</div></div>
+    <div class="card"><div class="metric-label">Readings logged</div><div class="metric" id="count">0</div><div class="unit">all-time entries</div></div>
+  </section>
+
+  <section class="card" style="margin-bottom:16px">
+    <h2>Add a reading</h2>
+    <form id="entryForm">
+      <div class="formgrid">
+        <div><label for="date">Date</label><input id="date" type="date" required></div>
+        <div><label for="time">Time</label><input id="time" type="time" required></div>
+        <div><label for="sys">Systolic (top number)</label><input id="sys" type="number" min="50" max="260" placeholder="e.g. 128" required></div>
+        <div><label for="dia">Diastolic (bottom number)</label><input id="dia" type="number" min="30" max="160" placeholder="e.g. 82" required></div>
+        <div><label for="pulse">Pulse (bpm)</label><input id="pulse" type="number" min="25" max="220" placeholder="e.g. 52" required></div>
+        <div><label for="notes">Notes (optional)</label><input id="notes" type="text" maxlength="160" placeholder="Rested, after exercise…"></div>
+      </div>
+      <div class="actions"><button class="primary" type="submit">Save reading</button><button class="secondary" type="reset">Clear form</button></div>
+      <p class="message" id="formMessage" aria-live="polite">If taking several readings, sit quietly first and follow your clinician's measurement instructions.</p>
+    </form>
+  </section>
+
+  <section class="card" style="margin-bottom:16px">
+    <h2>Recent trend</h2>
+    <canvas id="chart" width="850" height="230" aria-label="Chart of recent blood pressure readings"></canvas>
+    <div class="legend"><span><i class="dot" style="background:#1769aa"></i>Systolic</span><span><i class="dot" style="background:#087f8c"></i>Diastolic</span><span><i class="dot" style="background:#d97706"></i>Pulse</span></div>
+    <p class="message">Chart shows your 14 most recent readings. Pulse uses a separate visual scale.</p>
+  </section>
+
+  <section class="card">
+    <h2>Reading history</h2>
+    <div class="actions" style="margin:0 0 12px"><button class="secondary" id="exportBtn" type="button">Export CSV</button><button class="secondary" id="printBtn" type="button">Print</button></div>
+    <div class="tablewrap"><table><thead><tr><th>Date & time</th><th>Blood pressure</th><th>Pulse</th><th>Notes</th><th></th></tr></thead><tbody id="history"></tbody></table></div>
+    <div id="empty" class="empty">No readings yet. Add your first one above.</div>
+  </section>
+  <div class="notice"><strong>Important:</strong> This app is a personal log, not a medical device. It does not diagnose or interpret readings. If you have a concerning reading or symptoms, seek medical advice. For a blood pressure reading around 180/120 mmHg or higher, repeat it after at least one minute; if it remains that high, seek urgent medical advice. If you have chest pain, shortness of breath, weakness, confusion or vision changes, call emergency services.</div>
+</main>
+<footer>Readings are saved in this browser on this device. They are not automatically backed up or shared.</footer>
+<script>
+const KEY='bpPulseTracker_v1';
+let entries=[];
+try{entries=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(entries))entries=[];}catch(e){entries=[];}
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const now=new Date();
+$('date').value=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+$('time').value=`${pad(now.getHours())}:${pad(now.getMinutes())}`;
+function save(){localStorage.setItem(KEY,JSON.stringify(entries));render();}
+function sorted(){return [...entries].sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));}
+function render(){
+ const list=sorted(),latest=list[0];
+ $('latestBP').textContent=latest?`${latest.sys}/${latest.dia}`:'—';
+ $('latestPulse').textContent=latest?latest.pulse:'—';
+ $('count').textContent=entries.length;
+ $('history').innerHTML='';
+ $('empty').style.display=list.length?'none':'block';
+ list.forEach(e=>{
+  const tr=document.createElement('tr');
+  const vals=[`${e.date} ${e.time}`,`${e.sys}/${e.dia} mmHg`,`${e.pulse} bpm`,e.notes||'—'];
+  vals.forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td);});
+  const td=document.createElement('td');td.className='entry-actions';
+  const del=document.createElement('button');del.className='danger';del.textContent='Delete';del.type='button';del.setAttribute('aria-label','Delete reading');
+  del.addEventListener('click',()=>{if(confirm('Delete this reading?')){entries=entries.filter(x=>x.id!==e.id);save();}});
+  td.appendChild(del);tr.appendChild(td);$('history').appendChild(tr);
+ });
+ drawChart(list.slice(0,14).reverse());
+}
+function drawChart(list){
+ const c=$('chart'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+ ctx.clearRect(0,0,w,h);ctx.font='12px system-ui';ctx.fillStyle='#62748a';ctx.strokeStyle='#e2e8f0';ctx.lineWidth=1;
+ for(let i=0;i<5;i++){let y=18+i*(h-48)/4;ctx.beginPath();ctx.moveTo(42,y);ctx.lineTo(w-12,y);ctx.stroke();}
+ if(!list.length){ctx.fillStyle='#62748a';ctx.fillText('Your readings will appear here.',42,115);return;}
+ const x=i=>list.length===1?w/2:48+i*(w-72)/(list.length-1);
+ const yBP=v=>h-25-(v-40)/180*(h-55);
+ const yPulse=v=>h-25-(v-30)/190*(h-55);
+ function line(key,color,fn){ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();list.forEach((e,i)=>{let px=x(i),py=fn(Number(e[key]));i?ctx.lineTo(px,py):ctx.moveTo(px,py);});ctx.stroke();list.forEach((e,i)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc(x(i),fn(Number(e[key])),4,0,Math.PI*2);ctx.fill();});}
+ line('sys','#1769aa',yBP);line('dia','#087f8c',yBP);line('pulse','#d97706',yPulse);
+ ctx.fillStyle='#62748a';list.forEach((e,i)=>{if(i===0||i===list.length-1||i%3===0)ctx.fillText(e.date.slice(5),x(i)-15,h-5);});
+}
+$('entryForm').addEventListener('submit',ev=>{
+ ev.preventDefault();
+ const e={id:Date.now().toString(),date:$('date').value,time:$('time').value,sys:Number($('sys').value),dia:Number($('dia').value),pulse:Number($('pulse').value),notes:$('notes').value.trim()};
+ if(e.sys<=e.dia){$('formMessage').textContent='Please check the numbers: systolic (top) is normally higher than diastolic (bottom).';return;}
+ entries.push(e);save();$('formMessage').textContent='Reading saved on this device.';$('sys').value='';$('dia').value='';$('pulse').value='';$('notes').value='';
+});
+$('exportBtn').addEventListener('click',()=>{
+ const rows=[['Date','Time','Systolic mmHg','Diastolic mmHg','Pulse bpm','Notes'],...sorted().map(e=>[e.date,e.time,e.sys,e.dia,e.pulse,e.notes||''])];
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='blood-pressure-pulse-readings.csv';a.click();URL.revokeObjectURL(a.href);
+});
+$('printBtn').addEventListener('click',()=>window.print());
+render();
+</script>
+</body>
+</html>
